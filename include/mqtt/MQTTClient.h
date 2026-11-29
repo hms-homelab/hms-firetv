@@ -152,14 +152,18 @@ public:
     bool publishDiscovery(const std::string& device_id, const Json::Value& config, bool retain = true);
 
     /**
-     * Remove device from Home Assistant (clear discovery)
+     * Clear a device's retained availability
      *
-     * Publishes empty retained message to discovery topic
+     * Topic: maestro_hub/firetv/{device_id}/availability
+     *
+     * Publishes an empty retained message, which deletes the retained
+     * "online"/"offline" from the broker. For a device that no longer
+     * exists; a device that is only unreachable gets publishAvailability(false).
      *
      * @param device_id Device identifier
      * @return true if published successfully
      */
-    bool removeDevice(const std::string& device_id);
+    bool clearAvailability(const std::string& device_id);
 
     /**
      * Publish to any MQTT topic

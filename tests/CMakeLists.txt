@@ -37,6 +37,7 @@ set(TEST_SOURCES
     test_stats_controller.cpp
     test_apps_repository.cpp
     test_discovery_service.cpp
+    test_discovery_publisher.cpp
     test_lightning_protocol.cpp
 )
 

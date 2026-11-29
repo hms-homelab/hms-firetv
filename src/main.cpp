@@ -176,6 +176,18 @@ int main() {
                                 }
                             });
 
+                        // A device deleted over REST leaves Home Assistant
+                        // too: its retained configs and availability are
+                        // cleared, or HA keeps it as a dead device.
+                        DeviceController::setDiscoveryRemove(
+                            [discovery_publisher](const std::string& device_id) {
+                                try {
+                                    discovery_publisher->removeDevice(device_id);
+                                } catch (const std::exception& e) {
+                                    std::cerr << "[main] Discovery removal failed: " << e.what() << "\n";
+                                }
+                            });
+
                         mqtt_client->subscribeToAllCommands(
                             [command_handler](const std::string& device_id, const Json::Value& payload) {
                                 command_handler->handleCommand(device_id, payload);

@@ -4,6 +4,70 @@
 
 namespace hms_firetv {
 
+namespace {
+
+// Every button a device gets in Home Assistant. publishDevice() publishes a
+// discovery config for each one and removeDevice() clears each one, both from
+// this list, so a button added here also goes away with its device.
+const std::vector<std::string> kButtons = {
+    // Navigation
+    "up", "down", "left", "right", "select",
+    // Held navigation. A Home Assistant button is a single press, so
+    // scrolling a long list meant tapping Down twenty times. These send a
+    // keyDown/keyUp pair with a gap between them, which is how the
+    // official app produces key repeat.
+    "hold_up", "hold_down", "hold_left", "hold_right",
+    // Media
+    "play", "pause", "fast_forward", "rewind",
+    // System
+    "home", "back", "menu",
+    // Volume
+    "volume_up", "volume_down", "mute",
+    // Power
+    "sleep", "wake",
+    // Voice session, without audio - the audio modes are the text entity
+    // below and the REST relay.
+    "voice_start", "voice_stop",
+    // Re-read the installed app list off the device.
+    "apps_refresh"
+};
+
+// The discovery config topics, one function per entity. The publish
+// functions take their topic from here and configTopics() lists them all.
+std::string buttonTopic(const std::string& device_id, const std::string& button) {
+    return "homeassistant/button/colada/" + device_id + "_" + button + "/config";
+}
+
+std::string textInputTopic(const std::string& device_id) {
+    return "homeassistant/text/colada/" + device_id + "_text_input/config";
+}
+
+std::string appSelectTopic(const std::string& device_id) {
+    return "homeassistant/select/colada/" + device_id + "_app/config";
+}
+
+std::string voiceTopic(const std::string& device_id) {
+    return "homeassistant/text/colada/" + device_id + "_voice/config";
+}
+
+// Every config topic publishDevice() can create for a device, which is what
+// removeDevice() clears. The app picker is listed even when it was never
+// published (no app sync yet): clearing an empty topic is harmless, skipping
+// a published one leaves a dead entity in Home Assistant. A new entity needs
+// its topic here too; test_discovery_publisher fails when one is missing.
+std::vector<std::string> configTopics(const std::string& device_id) {
+    std::vector<std::string> topics;
+    for (const auto& button : kButtons) {
+        topics.push_back(buttonTopic(device_id, button));
+    }
+    topics.push_back(textInputTopic(device_id));
+    topics.push_back(appSelectTopic(device_id));
+    topics.push_back(voiceTopic(device_id));
+    return topics;
+}
+
+}  // namespace
+
 // ============================================================================
 // CONSTRUCTOR
 // ============================================================================
@@ -20,45 +84,22 @@ DiscoveryPublisher::DiscoveryPublisher(MQTTClient& mqtt_client)
 bool DiscoveryPublisher::publishDevice(const Device& device) {
     std::cout << "[DiscoveryPublisher] Publishing button discovery for " << device.device_id << std::endl;
 
-    std::vector<std::string> buttons = {
-        // Navigation
-        "up", "down", "left", "right", "select",
-        // Held navigation. A Home Assistant button is a single press, so
-        // scrolling a long list meant tapping Down twenty times. These send a
-        // keyDown/keyUp pair with a gap between them, which is how the
-        // official app produces key repeat.
-        "hold_up", "hold_down", "hold_left", "hold_right",
-        // Media
-        "play", "pause", "fast_forward", "rewind",
-        // System
-        "home", "back", "menu",
-        // Volume
-        "volume_up", "volume_down", "mute",
-        // Power
-        "sleep", "wake",
-        // Voice session, without audio - the audio modes are the text entity
-        // below and the REST relay.
-        "voice_start", "voice_stop",
-        // Re-read the installed app list off the device.
-        "apps_refresh"
-    };
-
     size_t published = 0;
-    for (const auto& button : buttons) {
+    for (const auto& button : kButtons) {
         Json::Value config = buildButtonConfig(device, button);
 
         // Topic: homeassistant/button/colada/{device_id}_{button}/config
-        std::string topic = "homeassistant/button/colada/" + device.device_id + "_" + button + "/config";
+        std::string topic = buttonTopic(device.device_id, button);
 
         if (mqtt_client_.publish(topic, Json::writeString(Json::StreamWriterBuilder(), config), 1, true)) {
             published++;
         }
     }
 
-    if (published == buttons.size()) {
+    if (published == kButtons.size()) {
         std::cout << "[DiscoveryPublisher] ✅ Published " << published << " buttons for " << device.name << std::endl;
     } else {
-        std::cerr << "[DiscoveryPublisher] ⚠️  Only published " << published << "/" << buttons.size() << " buttons" << std::endl;
+        std::cerr << "[DiscoveryPublisher] ⚠️  Only published " << published << "/" << kButtons.size() << " buttons" << std::endl;
     }
 
     // Publish text entity for keyboard input
@@ -81,12 +122,33 @@ bool DiscoveryPublisher::publishDevice(const Device& device) {
 
     // Publish initial availability
     publishAvailability(device.device_id, device.status == "online");
-    return published == buttons.size();
+    return published == kButtons.size();
 }
 
 bool DiscoveryPublisher::removeDevice(const std::string& device_id) {
     std::cout << "[DiscoveryPublisher] Removing device " << device_id << std::endl;
-    return mqtt_client_.removeDevice(device_id);
+
+    // An empty retained message deletes the retained one, which is how Home
+    // Assistant is told an entity is gone. The configs first, then the
+    // retained availability, so nothing is left on the broker for the device.
+    const auto topics = configTopics(device_id);
+    size_t cleared = 0;
+    for (const auto& topic : topics) {
+        if (mqtt_client_.publish(topic, "", 1, true)) {
+            cleared++;
+        }
+    }
+    const bool availability_cleared = mqtt_client_.clearAvailability(device_id);
+
+    if (cleared == topics.size() && availability_cleared) {
+        std::cout << "[DiscoveryPublisher] ✅ Cleared " << cleared
+                  << " discovery configs and the availability of " << device_id << std::endl;
+        return true;
+    }
+    std::cerr << "[DiscoveryPublisher] ⚠️  Cleared only " << cleared << "/" << topics.size()
+              << " discovery configs" << (availability_cleared ? "" : " and not the availability")
+              << " of " << device_id << std::endl;
+    return false;
 }
 
 bool DiscoveryPublisher::publishAvailability(const std::string& device_id, bool online) {
@@ -217,7 +279,7 @@ bool DiscoveryPublisher::publishTextEntity(const Device& device) {
     config["mode"] = "text";  // Single-line text input
 
     // Topic: homeassistant/text/colada/{device_id}_text_input/config
-    std::string topic = "homeassistant/text/colada/" + device.device_id + "_text_input/config";
+    std::string topic = textInputTopic(device.device_id);
 
     return mqtt_client_.publish(topic, Json::writeString(Json::StreamWriterBuilder(), config), 1, true);
 }
@@ -244,7 +306,7 @@ bool DiscoveryPublisher::publishAppSelect(const Device& device) {
     config["options"] = options;
     config["icon"] = "mdi:apps";
 
-    std::string topic = "homeassistant/select/colada/" + device.device_id + "_app/config";
+    std::string topic = appSelectTopic(device.device_id);
     bool published =
         mqtt_client_.publish(topic, Json::writeString(Json::StreamWriterBuilder(), config), 1, true);
 
@@ -267,7 +329,7 @@ bool DiscoveryPublisher::publishVoiceEntity(const Device& device) {
     // synthesising a paragraph at the TV.
     config["max"] = 255;
 
-    std::string topic = "homeassistant/text/colada/" + device.device_id + "_voice/config";
+    std::string topic = voiceTopic(device.device_id);
     return mqtt_client_.publish(topic, Json::writeString(Json::StreamWriterBuilder(), config), 1,
                                 true);
 }

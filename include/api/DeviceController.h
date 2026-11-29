@@ -3,6 +3,9 @@
 #include <drogon/HttpController.h>
 #include "models/Device.h"
 #include "services/DiscoveryService.h"
+#include <functional>
+#include <mutex>
+#include <string>
 
 using namespace drogon;
 
@@ -101,7 +104,22 @@ public:
     void discoverDevices(const HttpRequestPtr& req,
                          std::function<void(const HttpResponsePtr&)>&& callback);
 
+    /**
+     * Register what deleteDevice() calls, with the device_id, to take a
+     * deleted device out of Home Assistant (DiscoveryPublisher::removeDevice).
+     *
+     * Held as a callback rather than a DiscoveryPublisher reference for the
+     * same reason as CommandHandler::setDiscoveryRepublish: the publisher is
+     * created inside the MQTT connect thread, after this controller exists.
+     * Until it is set, a delete removes the device from the database only.
+     */
+    static void setDiscoveryRemove(std::function<void(const std::string&)> callback);
+
 private:
+    // Takes a deleted device out of Home Assistant; see setDiscoveryRemove.
+    static std::function<void(const std::string&)> discovery_remove_;
+    static std::mutex discovery_remove_mutex_;
+
     /**
      * Convert Device model to JSON
      */

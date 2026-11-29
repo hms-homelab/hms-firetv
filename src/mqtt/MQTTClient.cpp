@@ -251,10 +251,9 @@ bool MQTTClient::publishDiscovery(const std::string& device_id,
     return publish(topic, payload, 1, retain);  // QoS 1, retained by default
 }
 
-bool MQTTClient::removeDevice(const std::string& device_id) {
-    // Publish empty retained message to clear discovery
-    std::string topic = "homeassistant/media_player/" + device_id + "/config";
-    return publish(topic, "", 1, true);  // Empty payload, retained
+bool MQTTClient::clearAvailability(const std::string& device_id) {
+    std::string topic = buildTopic(device_id, "availability");
+    return publish(topic, "", 1, true);  // Empty payload, retained: deletes it
 }
 
 // ============================================================================

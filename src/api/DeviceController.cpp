@@ -8,6 +8,14 @@
 
 namespace hms_firetv {
 
+std::function<void(const std::string&)> DeviceController::discovery_remove_;
+std::mutex DeviceController::discovery_remove_mutex_;
+
+void DeviceController::setDiscoveryRemove(std::function<void(const std::string&)> callback) {
+    std::lock_guard<std::mutex> lock(discovery_remove_mutex_);
+    discovery_remove_ = std::move(callback);
+}
+
 static std::string trim(std::string s) {
     auto l = s.find_first_not_of(" \t\r\n");
     auto r = s.find_last_not_of(" \t\r\n");
@@ -266,6 +274,21 @@ void DeviceController::deleteDevice(const HttpRequestPtr& req,
 
         // Invalidate cached Lightning client
         CommandController::invalidateClient(device_id);
+
+        // Take it out of Home Assistant too. Its discovery configs and its
+        // availability are retained on the broker, so without this Home
+        // Assistant keeps the device, buttons and all, for good.
+        std::function<void(const std::string&)> remove_discovery;
+        {
+            std::lock_guard<std::mutex> lock(discovery_remove_mutex_);
+            remove_discovery = discovery_remove_;
+        }
+        if (remove_discovery) {
+            remove_discovery(device_id);
+        } else {
+            std::cerr << "[DeviceController] MQTT not connected yet; Home Assistant discovery for "
+                      << device_id << " was not cleared" << std::endl;
+        }
 
         // Return success response
         Json::Value response;

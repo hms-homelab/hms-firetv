@@ -3,6 +3,8 @@
 #include "repositories/DeviceRepository.h"
 #include "database/SQLiteDatabase.h"
 #include <memory>
+#include <string>
+#include <vector>
 #include <drogon/drogon.h>
 
 using namespace hms_firetv;
@@ -29,6 +31,9 @@ protected:
     void TearDown() override {
         // Cleanup test devices
         // Nothing to clean up - the in-memory database dies with the test.
+        // The discovery removal is static; never leave one pointing into a
+        // finished test.
+        DeviceController::setDiscoveryRemove(nullptr);
     }
 };
 
@@ -220,6 +225,42 @@ TEST_F(DeviceControllerTest, DeleteDeviceSuccess) {
     // Verify it's deleted
     auto deleted_device = DeviceRepository::getInstance().getDeviceById("unittest_device_4");
     EXPECT_FALSE(deleted_device.has_value());
+}
+
+// A deleted device has to leave Home Assistant too, or its retained discovery
+// configs keep it there as a dead device. deleteDevice hands the id to the
+// registered removal (DiscoveryPublisher::removeDevice in the service; what
+// that clears is in test_discovery_publisher) once the delete succeeded, and
+// not when there was nothing to delete.
+TEST_F(DeviceControllerTest, DeleteDeviceRemovesItFromHomeAssistant) {
+    std::vector<std::string> removed;
+    DeviceController::setDiscoveryRemove(
+        [&removed](const std::string& device_id) { removed.push_back(device_id); });
+
+    Device device;
+    device.device_id = "unittest_device_6";
+    device.name = "Test Device 6";
+    device.ip_address = "192.168.1.105";
+    device.api_key = "test_key";
+    device.status = "online";
+    ASSERT_TRUE(DeviceRepository::getInstance().createDevice(device).has_value());
+
+    DeviceController controller;
+    HttpStatusCode status_code = k500InternalServerError;
+    controller.deleteDevice(HttpRequest::newHttpRequest(),
+                            [&](const HttpResponsePtr& resp) { status_code = resp->getStatusCode(); },
+                            "unittest_device_6");
+
+    EXPECT_EQ(status_code, k200OK);
+    EXPECT_EQ(removed, std::vector<std::string>{"unittest_device_6"});
+
+    // Deleting it again finds nothing, and removes nothing from anywhere.
+    controller.deleteDevice(HttpRequest::newHttpRequest(),
+                            [&](const HttpResponsePtr& resp) { status_code = resp->getStatusCode(); },
+                            "unittest_device_6");
+
+    EXPECT_EQ(status_code, k404NotFound);
+    EXPECT_EQ(removed.size(), 1u);
 }
 
 // Test: Get device status

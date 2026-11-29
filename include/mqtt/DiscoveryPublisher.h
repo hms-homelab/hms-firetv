@@ -25,7 +25,8 @@ public:
     /**
      * Publish device discovery config to Home Assistant
      *
-     * Creates media_player entity in HA with full capabilities.
+     * Retained configs for the device's buttons, its text input, its voice
+     * entity and (once apps are synced) its app picker, plus its availability.
      *
      * @param device Device to publish
      * @return true if published successfully
@@ -35,10 +36,12 @@ public:
     /**
      * Remove device from Home Assistant
      *
-     * Publishes empty retained message to clear discovery.
+     * Publishes an empty retained message to every config topic
+     * publishDevice() can create for the device, then clears its retained
+     * availability, so neither the broker nor Home Assistant keeps it.
      *
      * @param device_id Device identifier
-     * @return true if removed successfully
+     * @return true if every clear was published
      */
     bool removeDevice(const std::string& device_id);
 
