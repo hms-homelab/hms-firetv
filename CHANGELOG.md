@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.2.1] - 2026-11-28
+
+### Fixed
+- Deleting a device takes it out of Home Assistant. `DELETE /api/devices/{id}`
+  removed the database row but left everything the service had retained for
+  the device on the broker: a discovery config per button, the text input,
+  the voice entity, the app picker, and the `online` availability. Home
+  Assistant kept every deleted or re-paired Fire TV as a dead device. The
+  delete now clears all of them with empty retained messages. The old
+  removal cleared `homeassistant/media_player/<id>/config`, a topic the
+  service never publishes. Devices deleted before this release are not
+  cleaned up by it; their topics have to be cleared by hand.
+- `/health` and `/status` report the running version. Both had said `1.0.7`
+  since 1.0.7.
+
+### Added
+- `tests/test_discovery_publisher.cpp`: publishes two devices, deletes one,
+  and checks that a fresh subscriber is handed nothing retained for it and
+  everything for the other. It fails against 1.2.0. It needs a broker, so it
+  is opt-in like the MQTT client tests (`TEST_MQTT_BROKER`); point it at a
+  throwaway broker, never the one Home Assistant uses.
+
 ## [1.2.0] - 2026-11-20
 
 ### Security
