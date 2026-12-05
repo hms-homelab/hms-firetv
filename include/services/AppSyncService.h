@@ -59,8 +59,9 @@ public:
     static std::vector<DeviceApp> parseApps(const std::string& device_id,
                                             const Json::Value& payload);
 
-    /** Prime Video's package on a Fire TV. Fire OS lists it as a launcher
-     *  tile or as not installed; parseApps keeps it anyway (issue #1). */
+    /** Prime Video's package on a Fire TV. Fire OS leaves it out of appsV2
+     *  (or lists it as a tile / not installed); parseApps always offers it
+     *  once, whenever the device answered with any app (issue #1). */
     static constexpr const char* kPrimeVideoPackage = "com.amazon.avod";
 };
 

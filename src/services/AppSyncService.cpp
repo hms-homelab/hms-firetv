@@ -45,10 +45,12 @@ std::vector<DeviceApp> AppSyncService::parseApps(const std::string& device_id,
 
         std::string name = item.get("name", package).asString();
 
-        // Prime Video is part of Fire OS: the Fire TV lists it as a launcher
-        // tile or as not installed, yet its package launches like any app
-        // (issue #1: every app was listed except Prime Video). Its Fire TV
-        // package is com.amazon.avod.
+        // Prime Video is part of Fire OS (issue #1: every app was listed
+        // except Prime Video). A Fire TV leaves it out of appsV2 altogether
+        // (Albin's TV, 2026-12-04: 36 entries, none Prime), or a firmware may
+        // list it as a tile or as not installed; either way its package,
+        // com.amazon.avod, launches like any app. Listed: kept once here.
+        // Not listed: added after the loop.
         const bool prime = package.rfind(kPrimeVideoPackage, 0) == 0 ||
                            lowered(name) == "prime video";
         if (prime) {
@@ -70,6 +72,19 @@ std::vector<DeviceApp> AppSyncService::parseApps(const std::string& device_id,
         app.icon_url = item.get("tvIconArt", "").asString();
         app.sort_order = order++;
         apps.push_back(app);
+    }
+
+    // The Fire TV did not list Prime Video (Albin's Insignia Fire TV and the
+    // issue's 4K Max both leave it out): add it, so the select offers it
+    // like every other app.
+    // An empty answer adds nothing: that is a failed read, not a device.
+    if (!seen_prime && !apps.empty()) {
+        DeviceApp prime;
+        prime.device_id    = device_id;
+        prime.package_name = kPrimeVideoPackage;
+        prime.app_name     = "Prime Video";
+        prime.sort_order   = order++;
+        apps.push_back(prime);
     }
 
     return apps;

@@ -34,7 +34,26 @@ TEST(AppSync, InstalledAppsAreListedAndLauncherTilesAreNot) {
     list.append(entry("com.example.tile", "A Tile", true, /*shortcut=*/true));
     list.append(entry("com.example.gone", "Gone", /*installed=*/false));
     const auto apps = AppSyncService::parseApps("lr", list);
-    EXPECT_EQ(names(apps), std::vector<std::string>{"Netflix"});
+    // Prime Video, which the device did not list, is added last (issue #1).
+    EXPECT_EQ(names(apps), (std::vector<std::string>{"Netflix", "Prime Video"}));
+}
+
+// Albin's Insignia Fire TV, 2026-12-04: appsV2 answered 36 entries and none
+// was Prime Video, yet com.amazon.avod launches it.
+TEST(AppSync, PrimeVideoIsAddedWhenTheFireTvDoesNotListIt) {
+    Json::Value list(Json::arrayValue);
+    list.append(entry("com.netflix.ninja", "Netflix"));
+    list.append(entry("com.amazon.spiderpork", "Amazon Luna: Games included with Prime"));
+    const auto apps = AppSyncService::parseApps("albin_colada", list);
+    ASSERT_EQ(apps.size(), 3u);
+    EXPECT_EQ(apps[1].app_name, "Amazon Luna: Games included with Prime");   // not mistaken for Prime Video
+    EXPECT_EQ(apps[2].app_name, "Prime Video");
+    EXPECT_EQ(apps[2].package_name, AppSyncService::kPrimeVideoPackage);
+    EXPECT_EQ(apps[2].sort_order, 2);
+}
+
+TEST(AppSync, AnEmptyAnswerAddsNothing) {
+    EXPECT_TRUE(AppSyncService::parseApps("lr", Json::Value(Json::arrayValue)).empty());
 }
 
 // Issue #1: every app was listed except Prime Video. Fire OS lists its own
