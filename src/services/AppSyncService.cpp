@@ -3,6 +3,8 @@
 #include "repositories/DeviceRepository.h"
 #include "services/TokenGuard.h"
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <iostream>
 #include <map>
@@ -28,6 +30,12 @@ std::vector<DeviceApp> AppSyncService::parseApps(const std::string& device_id,
     }
     if (!list->isArray()) return apps;
 
+    auto lowered = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    };
+    bool seen_prime = false;
     int order = 0;
     for (const auto& item : *list) {
         if (!item.isObject()) continue;
@@ -35,15 +43,30 @@ std::vector<DeviceApp> AppSyncService::parseApps(const std::string& device_id,
         std::string package = item.get("appId", "").asString();
         if (package.empty()) continue;
 
-        // Shortcut entries are launcher tiles, not installed packages, and
-        // launchApp() cannot start them.
-        if (item.get("isShortcutApp", false).asBool()) continue;
-        if (item.isMember("isInstalled") && !item["isInstalled"].asBool()) continue;
+        std::string name = item.get("name", package).asString();
+
+        // Prime Video is part of Fire OS: the Fire TV lists it as a launcher
+        // tile or as not installed, yet its package launches like any app
+        // (issue #1: every app was listed except Prime Video). Its Fire TV
+        // package is com.amazon.avod.
+        const bool prime = package.rfind(kPrimeVideoPackage, 0) == 0 ||
+                           lowered(name) == "prime video";
+        if (prime) {
+            if (seen_prime) continue;   // one Prime Video, however the device lists it
+            seen_prime = true;
+            package = kPrimeVideoPackage;
+            name    = "Prime Video";
+        } else {
+            // Other shortcut entries are launcher tiles, not installed
+            // packages, and launchApp() cannot start them.
+            if (item.get("isShortcutApp", false).asBool()) continue;
+            if (item.isMember("isInstalled") && !item["isInstalled"].asBool()) continue;
+        }
 
         DeviceApp app;
         app.device_id = device_id;
         app.package_name = package;
-        app.app_name = item.get("name", package).asString();
+        app.app_name = name;
         app.icon_url = item.get("tvIconArt", "").asString();
         app.sort_order = order++;
         apps.push_back(app);

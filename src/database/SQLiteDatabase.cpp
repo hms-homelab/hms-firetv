@@ -170,8 +170,8 @@ CREATE TABLE IF NOT EXISTS command_history (
     exec(R"(
 INSERT OR IGNORE INTO popular_apps (package_name, app_name, category) VALUES
     ('com.netflix.ninja','Netflix','streaming'),
-    ('com.amazon.avod.thirdpartyclient','Prime Video','streaming'),
-    ('com.google.android.youtube.tv','YouTube','streaming'),
+    ('com.amazon.avod','Prime Video','streaming'),
+    ('com.amazon.firetv.youtube','YouTube','streaming'),
     ('com.disney.disneyplus','Disney+','streaming'),
     ('com.hulu.plus','Hulu','streaming'),
     ('com.hbo.hbonow','HBO Max','streaming'),

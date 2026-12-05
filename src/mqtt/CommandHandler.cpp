@@ -20,8 +20,11 @@ CommandHandler::CommandHandler() {
 
     // Initialize app package mappings
     app_packages_["Netflix"] = "com.netflix.ninja";
-    app_packages_["Prime Video"] = "com.amazon.avod.thirdpartyclient";
-    app_packages_["YouTube"] = "com.google.android.youtube.tv";
+    // Fire TV packages, as a Fire TV lists them (appsV2): the Android TV
+    // builds (com.amazon.avod.thirdpartyclient, com.google.android.youtube.tv)
+    // are not installed on a Fire TV (issue #1).
+    app_packages_["Prime Video"] = "com.amazon.avod";
+    app_packages_["YouTube"] = "com.amazon.firetv.youtube";
     app_packages_["Disney+"] = "com.disney.disneyplus";
     app_packages_["Hulu"] = "com.hulu.plus";
     app_packages_["HBO Max"] = "com.hbo.hbonow";

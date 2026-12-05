@@ -39,6 +39,7 @@ set(TEST_SOURCES
     test_discovery_service.cpp
     test_discovery_publisher.cpp
     test_lightning_protocol.cpp
+    test_app_sync.cpp
 )
 
 set(UNIT_TEST_SOURCES
