@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <optional>
 #include <thread>
 #include <curl/curl.h>
 
@@ -45,12 +46,29 @@ public:
     // The <UDN> of a DIAL device description, or "" if there is none.
     static std::string parseDialUdn(const std::string& dd_xml);
 
+    // What a DIAL device description (:60000/dd.xml) says about a device.
+    struct DialDescription {
+        std::string udn;
+        std::string manufacturer;
+        std::string model;
+        std::string friendly_name;
+    };
+    static DialDescription parseDialDescription(const std::string& dd_xml);
+
+    // A Fire TV, by its DIAL description. Amazon's own Fire TVs are model
+    // AFT* (a Cube is AFTGAZL / AFTR); a Fire TV Edition TV is made by
+    // someone else (Albin's Insignia is NS-55F301NA25), and only Fire OS
+    // answers DIAL on 60000. Any other Amazon model is not a Fire TV: an
+    // Echo Show answers the same description as AEOHY.
+    static bool isFireTvDial(const DialDescription& d);
+
 private:
     void scanLoop();
     std::vector<DiscoveredDevice> scanSubnet();
     bool probeWakeEndpoint(const std::string& ip);
-    // GET :60000/dd.xml. Answers while the device sleeps and does not wake it.
-    static std::string fetchDialUdn(const std::string& ip);
+    // GET :60000/dd.xml. Answers while the device sleeps (even in the deep
+    // sleep that closes 8009) and does not wake it. nullopt: no answer.
+    static std::optional<DialDescription> fetchDial(const std::string& ip);
 
     static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp);
 

@@ -58,6 +58,36 @@ TEST(DialUdnParse, ReadsUdnFromDeviceDescription) {
     EXPECT_EQ(DiscoveryService::parseDialUdn(xml), kCubeUdn);
 }
 
+namespace {
+std::string dd(const std::string& manufacturer, const std::string& model, const std::string& name) {
+    return "<?xml version=\"1.0\"?><root><device>"
+           "<deviceType>urn:schemas-upnp-org:device:tvdevice:1</deviceType>"
+           "<friendlyName>" + name + "</friendlyName>"
+           "<manufacturer>" + manufacturer + "</manufacturer>"
+           "<modelName>" + model + "</modelName>"
+           "<UDN>uuid:11111111-2222-3333-4444-555555555555</UDN>"
+           "</device></root>";
+}
+}  // namespace
+
+// The four DIAL descriptions on Albin's network, 2026-12-04.
+TEST(DialDescription, FireTvsAreKnownAndAnEchoShowIsNot) {
+    using D = DiscoveryService;
+    const auto cube    = D::parseDialDescription(dd("Amazon", "AFTGAZL", "Livingroom Fire TV Cube"));
+    const auto cube2   = D::parseDialDescription(dd("Amazon", "AFTR", "Bedroom TV Cube"));
+    const auto insig   = D::parseDialDescription(dd("INSIGNIA", "NS-55F301NA25", "Albin's TV"));
+    const auto echo    = D::parseDialDescription(dd("Amazon", "AEOHY", "Echo Show"));
+    EXPECT_EQ(cube.model, "AFTGAZL");
+    EXPECT_EQ(cube.friendly_name, "Livingroom Fire TV Cube");
+    EXPECT_EQ(insig.manufacturer, "INSIGNIA");
+    EXPECT_EQ(insig.udn, kCubeUdn);
+    EXPECT_TRUE(D::isFireTvDial(cube));
+    EXPECT_TRUE(D::isFireTvDial(cube2));
+    EXPECT_TRUE(D::isFireTvDial(insig));    // a Fire TV Edition TV, asleep with 8009 shut
+    EXPECT_FALSE(D::isFireTvDial(echo));
+    EXPECT_FALSE(D::isFireTvDial(D::parseDialDescription("<html>not dial</html>")));
+}
+
 TEST(DialUdnParse, MissingOrUnterminatedUdnIsEmpty) {
     EXPECT_EQ(DiscoveryService::parseDialUdn(""), "");
     EXPECT_EQ(DiscoveryService::parseDialUdn("<root><device/></root>"), "");

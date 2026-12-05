@@ -81,7 +81,7 @@ namespace hms_firetv {
         std::cout << "[DiscoveryService] Starting subnet scan...\n";
         auto discovered = scanSubnet();
         std::cout << "[DiscoveryService] Found " << discovered.size()
-                << " devices with port 8009 open\n";
+                << " Fire TV(s)\n";
 
         if (!discovered.empty()) {
             matchAndUpdate(discovered);
@@ -171,6 +171,17 @@ namespace hms_firetv {
                 std::async(std::launch::async,[this, ip]()
                     -> std::optional<DiscoveredDevice> {
                    if (!running_.load()) return std::nullopt;
+                   /* The DIAL description first: it answers while the device
+                    * sleeps, even in the deep sleep that closes 8009 (Albin's
+                    * Insignia, 2026-12-04: 60000 answered, 8009 and 8080 shut,
+                    * so a scan gated on 8009 never saw it). It also tells a
+                    * Fire TV from an Echo Show, which answers DIAL too. */
+                   if (auto dial = fetchDial(ip)) {
+                       if (!isFireTvDial(*dial)) return std::nullopt;
+                       return DiscoveredDevice{ip, dial->friendly_name, tcpProbe(ip, 8009),
+                                               true, dial->udn};
+                   }
+                   // No DIAL description: the older test, 8009 and its wake endpoint.
                    if (!tcpProbe(ip, 8009)) return std::nullopt;
                    if (!probeWakeEndpoint(ip)) return std::nullopt;
                    /* has_lightning USED TO BE tcpProbe(ip, 8080), and that made
@@ -181,7 +192,7 @@ namespace hms_firetv {
                     * Reaching this line already proves it is a Fire TV: 8009 is
                     * open AND the wake endpoint answered, both of which work
                     * while asleep. */
-                   return DiscoveredDevice{ip, "", true, true, fetchDialUdn(ip)};
+                   return DiscoveredDevice{ip, "", true, true, ""};
                 }));
         }
         for (auto& f: futures) {
@@ -198,14 +209,33 @@ namespace hms_firetv {
         return total;
     }
 
-    std::string DiscoveryService::parseDialUdn(const std::string &dd_xml) {
-        const std::string open = "<UDN>", close = "</UDN>";
-        auto start = dd_xml.find(open);
+    namespace {
+    // The text of the first <tag>...</tag>, or "" when it is missing or cut off.
+    std::string dialTag(const std::string &xml, const std::string &tag) {
+        const std::string open = "<" + tag + ">", close = "</" + tag + ">";
+        auto start = xml.find(open);
         if (start == std::string::npos) return "";
         start += open.size();
-        auto end = dd_xml.find(close, start);
+        auto end = xml.find(close, start);
         if (end == std::string::npos) return "";
-        return dd_xml.substr(start, end - start);
+        return xml.substr(start, end - start);
+    }
+    }  // namespace
+
+    std::string DiscoveryService::parseDialUdn(const std::string &dd_xml) {
+        return dialTag(dd_xml, "UDN");
+    }
+
+    DiscoveryService::DialDescription
+    DiscoveryService::parseDialDescription(const std::string &dd_xml) {
+        return {dialTag(dd_xml, "UDN"), dialTag(dd_xml, "manufacturer"),
+                dialTag(dd_xml, "modelName"), dialTag(dd_xml, "friendlyName")};
+    }
+
+    bool DiscoveryService::isFireTvDial(const DialDescription &d) {
+        if (d.udn.empty() && d.model.empty()) return false;   // not a DIAL description
+        if (d.manufacturer != "Amazon") return true;           // a Fire TV Edition TV
+        return d.model.rfind("AFT", 0) == 0;                   // Amazon's own Fire TVs
     }
 
     /* Identity WITHOUT waking. Discovery used to POST the wake endpoint on
@@ -215,9 +245,10 @@ namespace hms_firetv {
      * device got woken every scan and kept turning the living room TV back
      * on. The DIAL description on 60000 answers while asleep and its UDN is
      * unique per device, so nothing needs waking to tell devices apart. */
-    std::string DiscoveryService::fetchDialUdn(const std::string &ip) {
+    std::optional<DiscoveryService::DialDescription>
+    DiscoveryService::fetchDial(const std::string &ip) {
         CURL *curl = curl_easy_init();
-        if (!curl) return "";
+        if (!curl) return std::nullopt;
 
         std::string url = "http://" + ip + ":60000/dd.xml";
         std::string response;
@@ -235,8 +266,8 @@ namespace hms_firetv {
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
         curl_easy_cleanup(curl);
 
-        if (res != CURLE_OK || http_code != 200) return "";
-        return parseDialUdn(response);
+        if (res != CURLE_OK || http_code != 200) return std::nullopt;
+        return parseDialDescription(response);
     }
 
     bool DiscoveryService::probeWakeEndpoint(const std::string &ip) {
