@@ -4,6 +4,8 @@
 #include "models/DeviceApp.h"
 
 #include <json/json.h>
+#include <functional>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -59,10 +61,25 @@ public:
     static std::vector<DeviceApp> parseApps(const std::string& device_id,
                                             const Json::Value& payload);
 
+    /**
+     * Called with the device id after every successful sync, whichever path
+     * asked for it (MQTT apps_refresh, REST POST /apps/sync). main.cpp sets it
+     * to republish the device's Home Assistant discovery: a select's options
+     * only change when its discovery payload is republished, so a sync that
+     * skipped this left the app picker on the old list. Set inside the MQTT
+     * connect thread, like DeviceController::setDiscoveryRemove; until then a
+     * sync updates the database only.
+     */
+    static void setOnSynced(std::function<void(const std::string&)> callback);
+
     /** Prime Video's package on a Fire TV. Fire OS leaves it out of appsV2
      *  (or lists it as a tile / not installed); parseApps always offers it
      *  once, whenever the device answered with any app (issue #1). */
     static constexpr const char* kPrimeVideoPackage = "com.amazon.avod";
+
+private:
+    static std::function<void(const std::string&)> on_synced_;
+    static std::mutex on_synced_mutex_;
 };
 
 }  // namespace hms_firetv

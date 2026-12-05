@@ -109,7 +109,7 @@ public:
      * deleted device out of Home Assistant (DiscoveryPublisher::removeDevice).
      *
      * Held as a callback rather than a DiscoveryPublisher reference for the
-     * same reason as CommandHandler::setDiscoveryRepublish: the publisher is
+     * same reason as AppSyncService::setOnSynced: the publisher is
      * created inside the MQTT connect thread, after this controller exists.
      * Until it is set, a delete removes the device from the database only.
      */

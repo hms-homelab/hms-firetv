@@ -32,20 +32,6 @@ public:
      */
     void handleCommand(const std::string& device_id, const Json::Value& payload);
 
-    /**
-     * Register a callback that republishes a device's discovery config.
-     *
-     * Syncing the app list changes the options of the Home Assistant `select`
-     * entity, and a select's options only change by republishing its
-     * discovery payload. Without this, pressing "Refresh Apps" would fill the
-     * database but leave the dropdown stale until the service restarted.
-     *
-     * Held as a callback rather than a DiscoveryPublisher reference because
-     * the publisher is created inside the MQTT connect thread, after this
-     * handler exists.
-     */
-    void setDiscoveryRepublish(std::function<void(const std::string&)> callback);
-
 protected:
     /**
      * Get or create Lightning client for device
@@ -182,10 +168,6 @@ protected:
 
     // App name → package mapping
     std::map<std::string, std::string> app_packages_;
-
-    // Republishes a device's HA discovery config; see setDiscoveryRepublish.
-    std::function<void(const std::string&)> discovery_republish_;
-    std::mutex republish_mutex_;
 };
 
 } // namespace hms_firetv

@@ -169,7 +169,23 @@ AppSyncService::Result AppSyncService::syncDevice(const std::string& device_id,
               << result.stored << " stored, " << removed << " removed" << std::endl;
 
     result.success = true;
+
+    // Home Assistant's app picker follows the new list, whichever path asked.
+    std::function<void(const std::string&)> on_synced;
+    {
+        std::lock_guard<std::mutex> lock(on_synced_mutex_);
+        on_synced = on_synced_;
+    }
+    if (on_synced) on_synced(device_id);
     return result;
+}
+
+std::function<void(const std::string&)> AppSyncService::on_synced_;
+std::mutex AppSyncService::on_synced_mutex_;
+
+void AppSyncService::setOnSynced(std::function<void(const std::string&)> callback) {
+    std::lock_guard<std::mutex> lock(on_synced_mutex_);
+    on_synced_ = std::move(callback);
 }
 
 }  // namespace hms_firetv

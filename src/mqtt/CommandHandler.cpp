@@ -385,22 +385,10 @@ void CommandHandler::handleAppsRefreshCommand(const std::string& device_id,
         return;
     }
 
+    // The HA app picker is republished by the sync itself
+    // (AppSyncService::setOnSynced), for this path and the REST one alike.
     std::cout << "[CommandHandler] ✅ Synced " << result.stored << " apps for " << device_id
               << std::endl;
-
-    // The select entity's options live in its discovery payload, so the
-    // dropdown only picks up the new list once that is republished.
-    std::function<void(const std::string&)> republish;
-    {
-        std::lock_guard<std::mutex> lock(republish_mutex_);
-        republish = discovery_republish_;
-    }
-    if (republish) republish(device_id);
-}
-
-void CommandHandler::setDiscoveryRepublish(std::function<void(const std::string&)> callback) {
-    std::lock_guard<std::mutex> lock(republish_mutex_);
-    discovery_republish_ = std::move(callback);
 }
 
 // ============================================================================

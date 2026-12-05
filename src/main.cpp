@@ -25,6 +25,7 @@
 #include "api/PairingController.h"
 #include "api/AppsController.h"
 #include "api/VoiceController.h"
+#include "services/AppSyncService.h"
 #include "services/DiscoveryService.h"
 #include "services/VoiceService.h"
 
@@ -167,10 +168,11 @@ int main() {
                                 }
                             });
 
-                        // Let an app sync refresh the HA app picker in place -
+                        // Let every app sync (the HA button over MQTT, or
+                        // POST /apps/sync) refresh the HA app picker in place:
                         // a select's options only change when its discovery
                         // payload is republished.
-                        command_handler->setDiscoveryRepublish(
+                        AppSyncService::setOnSynced(
                             [discovery_publisher](const std::string& device_id) {
                                 try {
                                     auto d = DeviceRepository::getInstance().getDeviceById(device_id);
