@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.2] - 2026-12-04
+
+### Fixed
+- Prime Video is in the app list after a refresh (#1). A Fire TV leaves its
+  built-in Prime Video out of the app list it reports, so a refresh showed
+  every app except Prime Video. The refresh now adds Prime Video
+  (`com.amazon.avod`) whenever the device listed apps but not Prime Video,
+  and keeps one entry if a firmware does list it.
+- Prime Video and YouTube launch by their Fire TV packages
+  (`com.amazon.avod`, `com.amazon.firetv.youtube`). The built-in list used
+  the Android TV packages, which a Fire TV does not have.
+- Discovery finds a Fire TV in deep sleep. The scan only looked at devices
+  with port 8009 open, and a sleeping Fire TV can shut it. It now reads the
+  DIAL description on port 60000 first, which answers while the device
+  sleeps and does not wake it. A device counts as a Fire TV when its model
+  is `AFT...` or its maker is not Amazon (a Fire TV Edition TV); an Echo Show
+  is left out. The discover result names each device.
+
 ## [1.2.1] - 2026-11-28
 
 ### Fixed
