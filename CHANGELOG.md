@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.3] - 2026-12-04
+
+### Fixed
+- Refreshing apps through the REST API (`POST /api/devices/{id}/apps/sync`)
+  updates Home Assistant's app select. Only the Home Assistant "Refresh Apps"
+  button did; the REST call stored the new list and the select kept the old
+  options. Every successful sync now republishes the device once, whichever
+  way it was asked for.
+
 ## [1.2.2] - 2026-12-04
 
 ### Fixed

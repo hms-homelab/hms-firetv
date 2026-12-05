@@ -34,7 +34,7 @@ using namespace hms_firetv;
 
 // The version the start banner, /health and /status report. VERSION and
 // CHANGELOG.md carry the same number.
-static constexpr const char* SERVICE_VERSION = "1.2.2";
+static constexpr const char* SERVICE_VERSION = "1.2.3";
 
 void signalHandler(int signal) {
     std::cout << "\nReceived signal " << signal << ", shutting down gracefully..." << std::endl;
