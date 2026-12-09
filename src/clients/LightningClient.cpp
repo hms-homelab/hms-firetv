@@ -1,4 +1,5 @@
 #include "clients/LightningClient.h"
+#include "utils/WakeOnLan.h"   // house platform SDD-006
 #include <thread>
 #include <iostream>
 #include <sstream>
@@ -41,6 +42,24 @@ LightningClient::~LightningClient() {
 
 bool LightningClient::wakeDevice() {
     std::cout << "[LightningClient] Waking device " << ip_address_ << std::endl;
+
+    // House platform SDD-006: in DEEP standby 8009 is closed and the DIAL wake
+    // below cannot reach the device, but its card still answers ARP. The probe
+    // makes the kernel resolve the MAC; a magic packet brings 8009 back.
+    if (!wol::tcpOpen(ip_address_, 8009, 1000)) {
+        if (const auto mac = wol::macFromHost(ip_address_); mac && wol::sendMagicPacket(*mac, ip_address_)) {
+            std::cout << "[LightningClient] " << ip_address_
+                      << " in deep standby: Wake-on-LAN sent, waiting for 8009" << std::endl;
+            bool up = false;
+            for (int i = 0; i < 20 && !up; ++i) {
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+                up = wol::tcpOpen(ip_address_, 8009, 1000);
+            }
+            std::cout << "[LightningClient] " << ip_address_
+                      << (up ? " answers on 8009 after Wake-on-LAN" : " still silent on 8009 after Wake-on-LAN")
+                      << std::endl;
+        }
+    }
 
     auto result = executePost(wake_url_, "", WAKE_TIMEOUT, false, /*allow_wake=*/false);
 

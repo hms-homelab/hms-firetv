@@ -61,6 +61,7 @@ foreach(test_src ${TEST_SOURCES})
         ${CMAKE_SOURCE_DIR}/src/repositories/AppsRepository.cpp
         ${CMAKE_SOURCE_DIR}/src/services/DatabaseService.cpp
         ${CMAKE_SOURCE_DIR}/src/clients/LightningClient.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/WakeOnLan.cpp
         ${CMAKE_SOURCE_DIR}/src/clients/VoiceClient.cpp
         ${CMAKE_SOURCE_DIR}/src/clients/TtsClient.cpp
         ${CMAKE_SOURCE_DIR}/src/services/VoiceService.cpp
@@ -104,6 +105,11 @@ foreach(test_src ${UNIT_TEST_SOURCES})
 
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
+
+# House platform SDD-006: Wake-on-LAN's pure parts, nothing but gtest.
+add_executable(test_wake_on_lan test_wake_on_lan.cpp ${CMAKE_SOURCE_DIR}/src/utils/WakeOnLan.cpp)
+target_link_libraries(test_wake_on_lan ${GTEST_BOTH_LIBRARIES} Threads::Threads)
+add_test(NAME test_wake_on_lan COMMAND test_wake_on_lan)
 
 # ConnectionPool is header-only and needs nothing but gtest + libpqxx.
 if(BUILD_WITH_POSTGRESQL)

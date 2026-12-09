@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.0] - 2026-12-09
+
+### Added
+- A Fire TV in deep standby wakes. The DIAL wake (`POST :8009/apps/FireTVRemote`)
+  only reaches a device in light standby; in deep standby a Fire TV closes 8009
+  and 8080 and answers no ping, while its network card still answers ARP. A wake
+  now probes 8009 first, and when it is closed sends a Wake-on-LAN magic packet
+  to the device's MAC (UDP port 9, the /24 broadcast and the device itself),
+  waits up to 20 s for 8009, then sends the DIAL wake as before.
+- The MAC is not stored or typed in: it is read from the host's `/proc/net/arp`
+  for the device's IP, which the 8009 probe has just made the kernel resolve.
+  Where there is no entry (not Linux, a container without the host's network,
+  another subnet) the wake is as before.
+- Nothing wakes on its own: the packet goes only where a wake already happened
+  (a command, an app sync, pairing).
+
 ## [1.2.3] - 2026-12-04
 
 ### Fixed
